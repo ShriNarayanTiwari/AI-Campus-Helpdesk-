@@ -1,413 +1,636 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  Building2,
   Compass,
-  LogIn,
+  Copy,
+  FileUp,
   Moon,
-  ShieldCheck,
+  Sparkles,
   Sun,
   UserCheck,
   UserPlus,
+  Users,
 } from 'lucide-react';
-import { SafeImage } from '../components/SafeImage';
-import { useCampus } from '../context/CampusContext';
-import { BUNDLED_CAMPUS_IMAGES } from '../data/campusImages';
+import { BrandLogo } from '../components/BrandLogo';
+import { CampusHeroMotion } from '../components/CampusHeroMotion';
+import { usePlatform } from '../context/PlatformContext';
+import { getCategoryMeta, type AccentTheme } from '../types/platform';
 
-type AccessTab = 'existing' | 'new';
+const ACCENT_BAR_CLASS: Record<AccentTheme, string> = {
+  ocean: 'bg-blue-700 dark:bg-blue-500',
+  teal: 'bg-teal-600 dark:bg-teal-400',
+  emerald: 'bg-emerald-600 dark:bg-emerald-400',
+  indigo: 'bg-indigo-600 dark:bg-indigo-400',
+  amber: 'bg-amber-600 dark:bg-amber-400',
+  slate: 'bg-slate-600 dark:bg-slate-400',
+};
 
-const ROLL_NUMBER_REGEX = /^[A-Za-z0-9][A-Za-z0-9\-/]{4,19}$/;
+type AccessTab = 'existing' | 'create';
 
 export const WelcomePage: React.FC = () => {
-  const { signInStudent, registerStudent, enterAsGuest, theme, toggleTheme } = useCampus();
+  const {
+    theme,
+    toggleTheme,
+    profiles,
+    activeProfile,
+    sharedDemos,
+    createDemoProfile,
+    selectDemoProfile,
+    enterAsGuest,
+    navigateGlobal,
+    navigateWorkspace,
+    customizeDemoWorkspace,
+    storageError,
+    dismissStorageError,
+  } = usePlatform();
 
-  const [tab, setTab] = useState<AccessTab>('existing');
+  const [accessTab, setAccessTab] = useState<AccessTab>(
+    profiles.length > 0 ? 'existing' : 'create'
+  );
+  const [displayName, setDisplayName] = useState('');
+  const [roleLabel, setRoleLabel] = useState('');
+  const [formError, setFormError] = useState('');
+  const [busyAction, setBusyAction] = useState<string | null>(null);
 
-  // Existing Student form fields (password kept only in ephemeral state, never persisted)
-  const [signInRoll, setSignInRoll] = useState('');
-  const [signInPassword, setSignInPassword] = useState('');
-  const [signInError, setSignInError] = useState('');
-
-  // New Student form fields (password kept only in ephemeral state, never persisted)
-  const [fullName, setFullName] = useState('');
-  const [newRoll, setNewRoll] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [registerError, setRegisterError] = useState('');
-
-  const handleExistingSubmit = (e: React.FormEvent) => {
+  const handleCreateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanRoll = signInRoll.trim();
-
-    if (!ROLL_NUMBER_REGEX.test(cleanRoll)) {
-      setSignInError('Enter a valid University Roll Number (5–20 letters or digits).');
+    const cleanName = displayName.trim();
+    if (cleanName.length < 2) {
+      setFormError('Enter a display name with at least 2 characters.');
       return;
     }
-    if (signInPassword.length < 6) {
-      setSignInError('Password must be at least 6 characters.');
-      return;
+    setFormError('');
+    setBusyAction('create-profile');
+    try {
+      await createDemoProfile(cleanName, roleLabel.trim() || undefined);
+      setDisplayName('');
+      setRoleLabel('');
+    } finally {
+      setBusyAction(null);
     }
-
-    // Clear password immediately and never store or transmit it
-    setSignInPassword('');
-    setSignInError('');
-    signInStudent(cleanRoll);
   };
 
-  const handleNewStudentSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanName = fullName.trim();
-    const cleanRoll = newRoll.trim();
+  const handleOpenDemo = async (demoId: string) => {
+    setBusyAction(`open-${demoId}`);
+    try {
+      if (activeProfile) {
+        navigateWorkspace(demoId, 'overview');
+      } else {
+        await enterAsGuest({
+          view: 'workspace',
+          workspaceId: demoId,
+          workspaceModule: 'overview',
+        });
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
-    if (cleanName.length < 2) {
-      setRegisterError('Enter your full name (at least 2 characters).');
-      return;
+  const handleCustomizeDemo = async (demoId: string) => {
+    setBusyAction(`copy-${demoId}`);
+    try {
+      await customizeDemoWorkspace(demoId);
+    } finally {
+      setBusyAction(null);
     }
-    if (!ROLL_NUMBER_REGEX.test(cleanRoll)) {
-      setRegisterError('Enter a valid University Roll Number (5–20 letters or digits).');
-      return;
-    }
-    if (newPassword.length < 6) {
-      setRegisterError('Password must be at least 6 characters.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setRegisterError('Passwords do not match.');
-      return;
-    }
+  };
 
-    // Clear passwords immediately and never store or transmit them
-    setNewPassword('');
-    setConfirmPassword('');
-    setRegisterError('');
-    registerStudent(cleanName, cleanRoll);
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#071120] text-slate-900 dark:text-slate-100 overflow-x-hidden">
-      {/* Minimal Top Bar */}
-      <header className="w-full max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#1E3A8A] to-[#0F766E] flex items-center justify-center shrink-0">
-            <Compass className="w-4.5 h-4.5 text-white" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <span className="block font-display font-bold text-base tracking-tight text-slate-900 dark:text-white leading-tight whitespace-nowrap">
-              Campus Assist
-            </span>
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-tight whitespace-nowrap">
-              Student Information Hub
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="p-2 rounded-lg text-slate-600 dark:text-slate-300 bg-white dark:bg-[#0E1C32] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors shrink-0 cursor-pointer"
+      {/* Visible Storage Error Banner if IndexedDB quota/availability fails */}
+      {storageError && (
+        <div
+          role="alert"
+          className="bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 px-5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-4"
         >
-          {theme === 'dark' ? (
-            <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
-          ) : (
-            <Moon className="w-4 h-4 text-slate-700" aria-hidden="true" />
-          )}
-        </button>
+          <span>{storageError}</span>
+          <button
+            type="button"
+            onClick={dismissStorageError}
+            className="font-semibold underline shrink-0 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Minimal Top Navigation Bar */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#071120]/90 backdrop-blur-md">
+        <div className="w-full max-w-[1220px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+          <a
+            href="#/"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="focus-visible:outline-none"
+          >
+            <BrandLogo variant={theme === 'dark' ? 'dark' : 'light'} size="md" />
+          </a>
+
+          <nav
+            aria-label="Welcome page navigation"
+            className="flex items-center gap-2 sm:gap-3"
+          >
+            <button
+              type="button"
+              onClick={() => scrollToSection('demo-gallery')}
+              className="hidden sm:inline-flex px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              Sample Campuses
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('demo-access')}
+              className="hidden sm:inline-flex px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              Demo Profiles
+            </button>
+
+            {activeProfile && (
+              <button
+                type="button"
+                onClick={() => navigateGlobal('dashboard')}
+                className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold text-white bg-[#1E3A8A] hover:bg-blue-900 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span className="sm:hidden">Dashboard</span>
+                <span className="hidden sm:inline">Open Dashboard</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="p-2 rounded-lg text-slate-600 dark:text-slate-300 bg-white dark:bg-[#0E1C32] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors shrink-0 cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4 text-slate-700" aria-hidden="true" />
+              )}
+            </button>
+          </nav>
+        </div>
       </header>
 
-      {/* Main Access Card */}
-      <main className="flex-1 flex items-center justify-center px-5 sm:px-8 py-6 sm:py-10">
-        <div className="w-full max-w-[1080px] rounded-2xl overflow-hidden bg-white dark:bg-[#0E1C32] border border-slate-200 dark:border-slate-800 shadow-sm grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          {/* Left Architectural Visual & Welcome Copy */}
-          <section className="lg:col-span-5 relative flex flex-col justify-between bg-[#0B192C] text-white min-h-[240px]">
-            <div className="absolute inset-0">
-              <SafeImage
-                src={BUNDLED_CAMPUS_IMAGES.hero}
-                alt="Campus buildings and landscaped grounds"
-                fallbackTitle="Campus Assist — Student Information Hub"
-                className="w-full h-full object-cover"
-                eager
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0B192C]/95 via-[#0B192C]/70 to-[#0B192C]/45" />
-            </div>
-
-            <div className="relative z-10 p-7 sm:p-8 flex flex-col justify-between h-full gap-8">
-              <div className="space-y-3">
-                <p className="text-xs font-medium text-teal-300">
-                  Student Information Hub · Designed for GLA University students
-                </p>
-                <h1 className="font-display font-extrabold text-3xl sm:text-4xl leading-[1.12] tracking-tight text-white">
-                  Welcome to Campus Assist
-                </h1>
-                <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
-                  Access student resources, campus services, and helpful information in one place.
-                </p>
-              </div>
-
-              <div className="space-y-3 pt-4 border-t border-white/15 text-xs text-slate-200">
-                <div className="flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 text-teal-300 shrink-0 mt-0.5" aria-hidden="true" />
-                  <p className="leading-relaxed">
-                    Browser-only student hub access. This is not official GLA University authentication, and passwords are never saved.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Right Access Form Column */}
-          <section
-            aria-label="Campus Assist Access Options"
-            className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6"
-          >
-            <div className="space-y-5">
-              {/* Mode Tabs: Existing Student / New Student */}
-              <div
-                role="tablist"
-                aria-label="Student access options"
-                className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#091426] border border-slate-200 dark:border-slate-800"
+      <main className="flex-1 w-full max-w-[1220px] mx-auto px-5 sm:px-8 py-8 sm:py-12 space-y-16 sm:space-y-20">
+        {/* HERO SECTION */}
+        <section
+          aria-labelledby="welcome-hero-heading"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center"
+        >
+          <div className="lg:col-span-6 space-y-6">
+            <div className="space-y-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0F766E] dark:text-teal-400">
+                Multi-Campus Workspace Platform · Interactive Demo
+              </p>
+              <h1
+                id="welcome-hero-heading"
+                className="font-display font-extrabold text-4xl sm:text-5xl lg:text-[3.25rem] leading-[1.08] tracking-tight text-slate-950 dark:text-white"
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'existing'}
-                  onClick={() => {
-                    setTab('existing');
-                    setRegisterError('');
-                  }}
-                  className={`inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
-                    tab === 'existing'
-                      ? 'bg-white dark:bg-[#132542] text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Existing Student</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'new'}
-                  onClick={() => {
-                    setTab('new');
-                    setSignInError('');
-                  }}
-                  className={`inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
-                    tab === 'new'
-                      ? 'bg-white dark:bg-[#132542] text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>New Student</span>
-                </button>
-              </div>
+                Your campus, connected.
+              </h1>
+              <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+                Turn campus information into an interactive workspace—with AI to help you organize it and an assistant to help people use it.
+              </p>
+            </div>
 
-              {/* Tab A: Existing Student */}
-              {tab === 'existing' ? (
-                <form onSubmit={handleExistingSubmit} className="space-y-4" noValidate>
-                  <div>
-                    <label
-                      htmlFor="signin-roll"
-                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
-                    >
-                      University Roll Number
-                    </label>
-                    <input
-                      id="signin-roll"
-                      name="rollNumber"
-                      type="text"
-                      autoComplete="username"
-                      value={signInRoll}
-                      onChange={(e) => {
-                        setSignInRoll(e.target.value);
-                        if (signInError) setSignInError('');
-                      }}
-                      placeholder="e.g., 2415000123"
-                      className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-[#091426] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-teal-400"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="signin-password"
-                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
-                    >
-                      Password
-                    </label>
-                    <input
-                      id="signin-password"
-                      name="password"
-                      type="password"
-                      autoComplete="current-password"
-                      value={signInPassword}
-                      onChange={(e) => {
-                        setSignInPassword(e.target.value);
-                        if (signInError) setSignInError('');
-                      }}
-                      placeholder="Enter your password (min 6 characters)"
-                      className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-[#091426] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-teal-400"
-                    />
-                  </div>
-
-                  {signInError && (
-                    <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
-                      {signInError}
-                    </p>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1E3A8A] hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500 rounded-xl transition-colors cursor-pointer"
-                  >
-                    <span>Sign In</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </form>
-              ) : (
-                /* Tab B: New Student */
-                <form onSubmit={handleNewStudentSubmit} className="space-y-3.5" noValidate>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label
-                        htmlFor="register-name"
-                        className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
-                      >
-                        Full Name
-                      </label>
-                      <input
-                        id="register-name"
-                        name="fullName"
-                        type="text"
-                        autoComplete="name"
-                        value={fullName}
-                        onChange={(e) => {
-                          setFullName(e.target.value);
-                          if (registerError) setRegisterError('');
-                        }}
-                        placeholder="e.g., Ananya Sharma"
-                        className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-[#091426] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-teal-400"
-                      />
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="register-roll"
-                        className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
-                      >
-                        University Roll Number
-                      </label>
-                      <input
-                        id="register-roll"
-                        name="rollNumber"
-                        type="text"
-                        autoComplete="username"
-                        value={newRoll}
-                        onChange={(e) => {
-                          setNewRoll(e.target.value);
-                          if (registerError) setRegisterError('');
-                        }}
-                        placeholder="e.g., 2415000123"
-                        className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-[#091426] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-teal-400"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label
-                        htmlFor="register-password"
-                        className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
-                      >
-                        Password
-                      </label>
-                      <input
-                        id="register-password"
-                        name="password"
-                        type="password"
-                        autoComplete="new-password"
-                        value={newPassword}
-                        onChange={(e) => {
-                          setNewPassword(e.target.value);
-                          if (registerError) setRegisterError('');
-                        }}
-                        placeholder="At least 6 characters"
-                        className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-[#091426] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-teal-400"
-                      />
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="register-confirm"
-                        className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
-                      >
-                        Confirm Password
-                      </label>
-                      <input
-                        id="register-confirm"
-                        name="confirmPassword"
-                        type="password"
-                        autoComplete="new-password"
-                        value={confirmPassword}
-                        onChange={(e) => {
-                          setConfirmPassword(e.target.value);
-                          if (registerError) setRegisterError('');
-                        }}
-                        placeholder="Re-enter password"
-                        className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-[#091426] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-teal-400"
-                      />
-                    </div>
-                  </div>
-
-                  {registerError && (
-                    <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
-                      {registerError}
-                    </p>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1E3A8A] hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500 rounded-xl transition-colors cursor-pointer"
-                  >
-                    <span>Create Account</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </form>
-              )}
-
-              {/* Divider + Guest Option */}
-              <div className="relative py-1">
-                <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                  <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-                </div>
-                <div className="relative flex justify-center text-xs">
-                  <span className="px-3 bg-white dark:bg-[#0E1C32] text-slate-500 dark:text-slate-400">
-                    or browse directly
-                  </span>
-                </div>
-              </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => enterAsGuest({ view: 'global', globalPage: 'dashboard' })}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1E3A8A] hover:bg-blue-900 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-xl transition-colors cursor-pointer"
+              >
+                <span>Continue as Guest</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
 
               <button
                 type="button"
-                onClick={enterAsGuest}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors cursor-pointer"
+                onClick={() => scrollToSection('demo-access')}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-[#0E1C32] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors cursor-pointer"
               >
-                <UserCheck className="w-4 h-4 text-[#0F766E] dark:text-teal-300" aria-hidden="true" />
-                <span>Continue as Guest</span>
+                <Users className="w-4 h-4 text-[#0F766E] dark:text-teal-400" aria-hidden="true" />
+                <span>Demo Profiles</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => enterAsGuest({ view: 'global', globalPage: 'build' })}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-blue-600 dark:text-teal-400" aria-hidden="true" />
+                <span>Open Setup AI</span>
               </button>
             </div>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400 text-center pt-2 border-t border-slate-100 dark:border-slate-800">
-              Your information remains on this device.
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Built for universities, hospitals, corporate parks, research institutes, residential campuses, and 8 more campus types.
             </p>
-          </section>
-        </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <CampusHeroMotion />
+          </div>
+        </section>
+
+        {/* 3-STEP WORKFLOW EXPLAINER */}
+        <section aria-labelledby="how-it-works-heading" className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div>
+              <h2
+                id="how-it-works-heading"
+                className="font-display font-bold text-xl sm:text-2xl text-slate-950 dark:text-white"
+              >
+                Upload your information → Organize it with AI → Explore your campus.
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              Approval-gated setup · Grounded assistant
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-2xl bg-white dark:bg-[#0E1C32] border border-slate-200 dark:border-slate-800 p-5 space-y-2.5">
+              <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center justify-center">
+                <FileUp className="w-4.5 h-4.5" aria-hidden="true" />
+              </div>
+              <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                1. Upload your information
+              </h3>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Import PDFs, Word documents, spreadsheets, Markdown notes, JSON packages, or ZIP bundles—or generate structured fictional sample data.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white dark:bg-[#0E1C32] border border-slate-200 dark:border-slate-800 p-5 space-y-2.5">
+              <div className="w-9 h-9 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center">
+                <Sparkles className="w-4.5 h-4.5" aria-hidden="true" />
+              </div>
+              <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                2. Organize it with AI
+              </h3>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Campus Setup AI inspects your files, suggests departments, facilities, and services, flags conflicts, and applies changes only after you approve.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white dark:bg-[#0E1C32] border border-slate-200 dark:border-slate-800 p-5 space-y-2.5">
+              <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
+                <Compass className="w-4.5 h-4.5" aria-hidden="true" />
+              </div>
+              <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                3. Explore your campus.
+              </h3>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Switch seamlessly across campus workspaces with tailored directories, announcements, knowledge sources, and a workspace-scoped Campus Assistant.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* GUEST INVITATION & 4-CAMPUS DEMO GALLERY */}
+        <section id="demo-gallery" aria-labelledby="demo-gallery-heading" className="space-y-6 scroll-mt-20">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="space-y-1.5">
+              <h2
+                id="demo-gallery-heading"
+                className="font-display font-bold text-2xl sm:text-3xl tracking-tight text-slate-950 dark:text-white"
+              >
+                Explore first. Make it yours.
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300">
+                Take a look around—no account needed.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => enterAsGuest({ view: 'global', globalPage: 'demos' })}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E3A8A] dark:text-teal-400 hover:underline self-start sm:self-auto cursor-pointer"
+            >
+              <span>View full demo gallery</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {sharedDemos.map((demo) => {
+              const { manifest, departments, facilities, services, faqs, sourceDocuments } =
+                demo.packageData;
+              const categoryMeta = getCategoryMeta(manifest.category);
+              const totalRecords =
+                departments.length + facilities.length + services.length + faqs.length;
+              return (
+                <article
+                  key={demo.id}
+                  className="rounded-2xl bg-white dark:bg-[#0E1C32] border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between transition-colors hover:border-slate-300 dark:hover:border-slate-700"
+                >
+                  <div>
+                    <div
+                      className={`h-1.5 w-full ${ACCENT_BAR_CLASS[manifest.accentTheme] || ACCENT_BAR_CLASS.ocean}`}
+                      aria-hidden="true"
+                    />
+                    <div className="p-5 sm:p-6 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            {categoryMeta.shortLabel}
+                          </span>
+                          <h3 className="font-display font-bold text-lg text-slate-950 dark:text-white mt-0.5">
+                            {manifest.name}
+                          </h3>
+                        </div>
+                        <span className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                          Sample campus
+                        </span>
+                      </div>
+
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {manifest.description}
+                      </p>
+
+                      {manifest.category === 'hospital' && (
+                        <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 rounded-lg px-3 py-2">
+                          Non-clinical administrative &amp; wayfinding guidance only—no medical diagnosis or clinical advice.
+                        </p>
+                      )}
+
+                      {manifest.category === 'military_admin' && (
+                        <p className="text-xs text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
+                          Non-sensitive routine campus administration, housing, and family support information only.
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400 pt-1">
+                        <span className="inline-flex items-center gap-1">
+                          <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          {manifest.location || 'Fictional campus'}
+                        </span>
+                        <span className="tabular-nums">
+                          {totalRecords} structured records · {sourceDocuments.length}{' '}
+                          {sourceDocuments.length === 1 ? 'knowledge source' : 'knowledge sources'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50/80 dark:bg-[#091426]/70 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => handleOpenDemo(demo.id)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#1E3A8A] hover:bg-blue-900 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <span>Open Workspace</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => handleCustomizeDemo(demo.id)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0E1C32] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Customize this demo</span>
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* PASSWORDLESS DEMO ACCESS PANEL */}
+        <section
+          id="demo-access"
+          aria-labelledby="demo-access-heading"
+          className="scroll-mt-20 rounded-2xl bg-white dark:bg-[#0E1C32] border border-slate-200 dark:border-slate-800 overflow-hidden grid grid-cols-1 lg:grid-cols-12"
+        >
+          <div className="lg:col-span-5 p-6 sm:p-8 bg-slate-900 dark:bg-[#091527] text-white flex flex-col justify-between gap-6">
+            <div className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal-300">
+                Browser-Local Demo Access
+              </p>
+              <h2
+                id="demo-access-heading"
+                className="font-display font-bold text-2xl sm:text-3xl leading-tight"
+              >
+                Keep your custom campuses organized in this browser.
+              </h2>
+              <p className="text-sm text-slate-300 leading-relaxed">
+                Create a quick passwordless demo profile to separate your workspaces, setup drafts, assistant conversations, and support requests—or explore immediately as a Guest.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 pt-4 border-t border-white/10 text-xs text-slate-300">
+              <p className="font-medium text-white">
+                Demo profiles and workspaces are saved on this browser.
+              </p>
+              <p className="text-slate-400 leading-relaxed">
+                No passwords, cloud accounts, or external login providers are used in this demonstration. You can export or import a full JSON backup anytime from Settings.
+              </p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 p-6 sm:p-8 space-y-5">
+            {/* Tabs */}
+            <div
+              role="tablist"
+              aria-label="Demo profile access options"
+              className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#091426] border border-slate-200 dark:border-slate-800"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={accessTab === 'existing'}
+                onClick={() => {
+                  setAccessTab('existing');
+                  setFormError('');
+                }}
+                className={`inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
+                  accessTab === 'existing'
+                    ? 'bg-white dark:bg-[#132542] text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Existing Demo Profile ({profiles.length})</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={accessTab === 'create'}
+                onClick={() => {
+                  setAccessTab('create');
+                  setFormError('');
+                }}
+                className={`inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
+                  accessTab === 'create'
+                    ? 'bg-white dark:bg-[#132542] text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Create Demo Profile</span>
+              </button>
+            </div>
+
+            {accessTab === 'existing' ? (
+              <div className="space-y-3">
+                {profiles.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center space-y-3">
+                    <p className="text-sm text-slate-600 dark:text-slate-300">
+                      No demo profiles saved in this browser yet.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setAccessTab('create')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1E3A8A] hover:bg-blue-900 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-lg transition-colors cursor-pointer"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Create your first demo profile</span>
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="space-y-2.5">
+                    {profiles.map((profile) => (
+                      <li key={profile.id}>
+                        <button
+                          type="button"
+                          onClick={() => selectDemoProfile(profile.id)}
+                          className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#091426] hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-left transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-lg bg-[#1E3A8A]/10 dark:bg-teal-500/15 text-[#1E3A8A] dark:text-teal-300 font-display font-bold text-sm flex items-center justify-center shrink-0">
+                              {profile.displayName.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <span className="block text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                {profile.displayName}
+                              </span>
+                              <span className="block text-xs text-slate-500 dark:text-slate-400 truncate">
+                                {profile.roleLabel || 'Demo Profile'} · Saved locally
+                              </span>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A8A] dark:text-teal-400 shrink-0">
+                            <span>Open</span>
+                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <form onSubmit={handleCreateProfile} className="space-y-4" noValidate>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="demo-profile-name"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+                    >
+                      Display Name
+                    </label>
+                    <input
+                      id="demo-profile-name"
+                      name="displayName"
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => {
+                        setDisplayName(e.target.value);
+                        if (formError) setFormError('');
+                      }}
+                      placeholder="e.g., Aarav Sharma"
+                      className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-[#091426] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-teal-400"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="demo-profile-role"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+                    >
+                      Role or Context <span className="font-normal text-slate-400">(optional)</span>
+                    </label>
+                    <input
+                      id="demo-profile-role"
+                      name="roleLabel"
+                      type="text"
+                      value={roleLabel}
+                      onChange={(e) => setRoleLabel(e.target.value)}
+                      placeholder="e.g., Operations Lead, Coordinator"
+                      className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-[#091426] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-teal-400"
+                    />
+                  </div>
+                </div>
+
+                {formError && (
+                  <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+                    {formError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={busyAction !== null}
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1E3A8A] hover:bg-blue-900 dark:bg-teal-600 dark:hover:bg-teal-500 rounded-xl transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <span>Create Demo Profile</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </form>
+            )}
+
+            <div className="relative py-1">
+              <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+              </div>
+              <div className="relative flex justify-center text-xs">
+                <span className="px-3 bg-white dark:bg-[#0E1C32] text-slate-500 dark:text-slate-400">
+                  or explore immediately
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => enterAsGuest({ view: 'global', globalPage: 'dashboard' })}
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors cursor-pointer"
+            >
+              <UserCheck className="w-4 h-4 text-[#0F766E] dark:text-teal-300" aria-hidden="true" />
+              <span>Continue as Guest</span>
+            </button>
+          </div>
+        </section>
       </main>
 
-      {/* Single Subtle Footer Note */}
-      <footer className="w-full max-w-[1200px] mx-auto px-5 sm:px-8 py-5 text-center sm:text-left">
-        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-          For guidance only. Please verify policies, fees, dates, and notices through official GLA University channels.
-        </p>
+      {/* Clean Footer */}
+      <footer className="border-t border-slate-200 dark:border-slate-800 mt-10">
+        <div className="w-full max-w-[1220px] mx-auto px-5 sm:px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-2.5">
+            <BrandLogo variant="monochrome" size="sm" showWordmark={false} className="text-slate-500 dark:text-slate-400" />
+            <span>
+              Campus Assist · Interactive platform demonstration. All sample campuses contain fictional data.
+            </span>
+          </div>
+          <span>Demo profiles and workspaces are saved on this browser.</span>
+        </div>
       </footer>
     </div>
   );

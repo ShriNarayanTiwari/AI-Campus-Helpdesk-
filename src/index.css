@@ -64,6 +64,81 @@
   background: rgba(100, 116, 139, 0.45);
 }
 
+/* Welcome Hero restrained compositor-only architectural motion */
+@keyframes campusHeroFloat {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -4.5px, 0);
+  }
+}
+
+@keyframes campusHeroFloatAlt {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0);
+  }
+}
+
+@keyframes campusHeroFlow {
+  0% {
+    stroke-dashoffset: 320;
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.92;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.35;
+  }
+}
+
+@keyframes campusHeroNodePulse {
+  0%, 100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.campus-hero-float {
+  animation: campusHeroFloat 9.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.campus-hero-float-alt {
+  animation: campusHeroFloatAlt 11.5s ease-in-out infinite;
+  animation-delay: -3.2s;
+  will-change: transform;
+}
+
+.campus-hero-flow {
+  stroke-dasharray: 28 292;
+  animation: campusHeroFlow 10s linear infinite;
+}
+
+.campus-hero-flow-reverse {
+  stroke-dasharray: 22 298;
+  animation: campusHeroFlow 13s linear infinite reverse;
+}
+
+.campus-hero-node {
+  animation: campusHeroNodePulse 4.6s ease-in-out infinite;
+}
+
+.campus-motion-paused .campus-hero-float,
+.campus-motion-paused .campus-hero-float-alt,
+.campus-motion-paused .campus-hero-flow,
+.campus-motion-paused .campus-hero-flow-reverse,
+.campus-motion-paused .campus-hero-node {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

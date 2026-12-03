@@ -760,7 +760,7 @@ function weightedKeywordLookup(
   q: string,
   catalog: typeof records
 ): { record: (typeof records)[number]; score: number } | null {
-  const rawTokens = q.match(/[a-z0-9]+/g) || [];
+  const rawTokens: string[] = q.match(/[a-z0-9]+/g) || [];
   const tokens = Array.from(
     new Set(rawTokens.filter((w) => w.length > 2 && !GENERIC_STOPWORDS.has(w)))
   );
